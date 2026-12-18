@@ -1,0 +1,51 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>BellSwap · Cover desk</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f6f9;color:#132444;font:16px "Segoe UI",sans-serif}main,header{max-width:1180px;margin:auto;padding:24px 4%}header,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}header{border-bottom:1px solid #cad1dd}strong{font-size:26px;letter-spacing:-1px}svg{vertical-align:middle;margin-right:8px}button,select,input{border:1px solid #cbd3e0;background:white;color:inherit;padding:10px 14px;border-radius:8px;font:600 14px "Segoe UI";cursor:pointer}button:hover,button:focus-visible,select:focus{outline:2px solid #3659ef;outline-offset:1px}.blue,[aria-pressed=true]{background:#234ae7;color:white;border-color:#234ae7}h1{font-size:clamp(32px,4vw,52px);line-height:1.04;letter-spacing:-.05em;margin:12px 0}h2{font-size:21px;letter-spacing:-.6px;margin:0}p,small{color:#53637f;line-height:1.45}p{margin:8px 0 18px}section{background:white;border:1px solid #dce1eb;border-radius:16px;padding:20px;margin:16px 0}#staff{display:flex;gap:7px;flex-wrap:wrap;margin-top:14px}#staff button{flex:auto}#staff button[aria-pressed=true]:before{content:"×  "}.grid{display:grid;grid-template-columns:1.2fr 1fr;gap:18px;align-items:start}.grid section{margin:0}#line{display:flex;gap:4px;margin:18px 0}i{flex:1;height:8px;border-radius:2px;background:#294be7}i.gap{background:#ed6229}.item{display:grid;grid-template-columns:40px 1fr auto;align-items:center;gap:10px;padding:13px 0;border-top:1px solid #e2e6ef}.item b{font-size:15px}.item small{display:block}.period{background:#edf1ff;color:#2448c6;text-align:center;border-radius:8px;padding:9px 0;font-weight:700}.cover{text-align:right;color:#2546be}.gap .cover,.gap small{color:#a23400}.gap .period{background:#ffe5d4;color:#a23400}#why{padding:14px;background:#eef2ff;color:#1f388e;border-radius:9px;font-size:14px;margin-bottom:0}#why.warn{background:#ffebdd;color:#8b3409}table{width:100%;border-spacing:4px;font-size:13px}td,th{text-align:center;padding:0}th:first-child{text-align:left}td button{width:100%;height:34px;padding:0;border:0;border-radius:5px;background:#edf0f5}td button.free{background:#e4f6ec;color:#126346}td button.used{background:#2449db;color:white}td button.off{background:#fff1e7;color:#9c3d13}summary{cursor:pointer;font-weight:600}details{margin:18px 0}#edit label{display:block;margin:10px 0}input{width:100%;cursor:text}footer{padding:16px 0;font-size:13px;color:#516585}#count{color:#244ae2}button:disabled{cursor:default}h1 span{white-space:nowrap}
+@media(max-width:850px){.grid{grid-template-columns:1fr}main,header{padding:15px}section{padding:14px}nav{gap:5px}button{padding:9px 10px}header strong{font-size:22px}.item{padding:10px 0}#staff{gap:5px}#staff button{flex:1 0 21%}}
+@media print{header nav,#tools,#avail,details,footer,#line{display:none}.grid{display:block}body{background:white}section{border:none}.item{break-inside:avoid}}
+</style>
+<header><strong><svg width="34" height="34" viewBox="0 0 34 34"><rect width="34" height="34" fill="#234ae7" rx="9"/><path stroke="white" stroke-width="2.6" fill="none" d="M7 12h18l-5-5m7 15H9l5 5"/></svg>BellSwap</strong><nav><button onclick="reset()">Reset demo</button><button onclick="csv()">CSV ↓</button><button class=blue onclick="print()">Print sheet</button></nav></header>
+<main><h1 id=head aria-live=polite></h1><small id=sub></small>
+<section id=tools><div class=row><h2>Who’s away?</h2><label>Daily cover cap <select id=cap onchange="render()"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label></div><div id=staff></div></section>
+<div class=grid><section><div class=row><h2>Cover sheet</h2><small id=match></small></div><div id=line></div><div id=sheet></div><p id=why></p></section>
+<section id=avail><h2>Staff availability</h2><p>Toggle a free slot to block it. Blue slots are cover duties.</p><table id=matrix></table><small>+ Free　 · Teaching　 × Blocked　 — Away</small>
+<details><summary>Edit timetable</summary><p>Enter six space-separated periods per teacher. Use a dash for a free period and a class code for a lesson. Changes stay in this tab.</p><form id=edit></form></details>
+<details><summary>How the planner decides</summary><p>Maximise covered lessons first. Then favour the same subject, then balance daily loads. A cover is supervision, not a substitute teaching qualification. Review assignments before sharing.</p></details></section></div>
+<footer>Offline · Synthetic school timetable · Changes last until you reload</footer></main>
+<script>
+const el=id=>document.getElementById(id)
+const teachers=['Asha','Ravi','Mira','Dev','Zoya','Kabir','Tara','Neil'],subjects=['Maths','English','Maths','Science','English','Maths','English','Science']
+const sample=['8A 9B - 7A - 10B','9A - 8A - 10A 7B','- - 7B 8C 9C 8B','- 7A 8B - 9B 7A','- 8A - 8B 7A -','9C 7C 9A - 8A -','7B 9A 10A 9A - 9A','8B 9C 7A 10A - 9C']
+let away,blocked,tt,plan
+function reset(){tt=sample.map(s=>s.split(' '));away=new Set([0,1]);blocked=new Set();el('cap').value=2;editor();render()}
+function solve(cap){
+ const jobs=[];tt.forEach((row,i)=>{if(away.has(i))row.forEach((room,p)=>{if(room!='-')jobs.push({room,i,p})})});jobs.sort((a,b)=>a.p-b.p)
+ // Unit capacity edges: lesson -> teacher-period -> teacher -> sink.
+ const n=jobs.length,B=n+1,T=B+48,end=T+8,g=Array.from({length:end+1},()=>[])
+ function edge(u,v,c){let a={v,c,f:1},b={v:u,c:-c,f:0};a.rev=b;b.rev=a;g[u].push(a);g[v].push(b);return a}
+ teachers.forEach((_,i)=>{if(!away.has(i)){tt[i].forEach((r,p)=>{if(r=='-'&&!blocked.has(i*6+p))edge(B+i*6+p,T+i,0)});for(let k=0;k<cap;k++)edge(T+i,end,2*k+1)}})
+ jobs.forEach((j,k)=>{edge(0,k+1,0);j.opts=teachers.map((_,i)=>edge(k+1,B+i*6+j.p,subjects[i]==subjects[j.i]?0:1000))})
+ while(true){let dist=g.map(()=>Infinity),prev=[],q=[0];dist[0]=0
+ for(let u of q)for(let e of g[u])if(e.f&&dist[u]+e.c<dist[e.v]){dist[e.v]=dist[u]+e.c;prev[e.v]=e;q.push(e.v)}
+ if(!prev[end])break
+ for(let v=end;v;){let e=prev[v];e.f=0;e.rev.f=1;v=e.rev.v}}
+ return jobs.map(({opts,...j})=>({...j,t:opts.findIndex(e=>!e.f)}))
+}
+function toggle(set,i){set.has(i)?set.delete(i):set.add(i);render()}
+function render(){
+ let cap=+el('cap').value;plan=solve(cap);let done=plan.filter(j=>j.t>=0),gap=plan.find(j=>j.t<0),same=done.filter(j=>subjects[j.i]==subjects[j.t]).length
+ el('head').innerHTML=plan.length?'<span id=count>'+done.length+' of '+plan.length+'</span> lessons covered.':'No cover needed.'
+ el('sub').textContent='Away today · '+([...away].map(i=>teachers[i]).join(', ')||'Nobody')+'   /   '+cap+' extra per teacher'
+ el('staff').innerHTML=teachers.map((t,i)=>'<button aria-pressed="'+away.has(i)+'" onclick="toggle(away,'+i+')">'+t+'</button>').join('')
+ el('match').textContent=same+' same-subject covers'
+ el('line').innerHTML=plan.map(j=>'<i class="'+(j.t<0?'gap':'')+'"></i>').join('')
+ el('sheet').innerHTML=plan.map(({room,p,i,t})=>'<div class="item '+(t<0?'gap':'')+'"><span class=period>P'+(p+1)+'</span><b>'+room+' · '+subjects[i]+'<small>For '+teachers[i]+'</small></b><b class=cover>'+(t<0?'Unfilled':teachers[t]+'<small>'+(subjects[t]==subjects[i]?'Subject match':'Supervision')+'</small>')+'</b></div>').join('')||'Choose an absent teacher to plan cover.'
+ let why=el('why');why.className=gap?'warn':''
+ why.textContent=gap?'Period '+(gap.p+1)+' needs more capacity. '+(cap<6&&solve(cap+1).filter(j=>j.t>=0).length>done.length?'Raising the cap to '+(cap+1)+' covers more lessons.':'Free another teacher in this period or call for relief.'):(plan.length?'Every lesson has cover. No clashes or overloads.':'The timetable is clear.')
+ el('matrix').innerHTML='<tr><th>Staff</th>'+[1,2,3,4,5,6].map(n=>'<th>P'+n+'</th>').join('')+'</tr>'+teachers.map((t,i)=>'<tr><th>'+t+'</th>'+tt[i].map((r,p)=>{let k=i*6+p,busy=r!='-',off=away.has(i),use=done.find(j=>j.t==i&&j.p==p),stop=blocked.has(k),a=off?'—':busy?'·':stop?'×':use?use.room:'+',desc=off?'Away':busy?'Teaching '+r:stop?'Blocked':use?'Cover '+a:'Free';return '<td><button title="'+desc+'" aria-label="'+t+' P'+(p+1)+' '+desc+'" class="'+(off?'off':busy||stop?'':use?'used':'free')+'" '+(busy||off?'disabled':'onclick="toggle(blocked,'+k+')"')+'>'+a+'</button></td>'}).join('')+'</tr>').join('')
+}
+function editor(){el('edit').innerHTML=teachers.map((t,i)=>'<label>'+t+' · '+subjects[i]+'<input required value="'+tt[i].join(' ')+'"></label>').join('')+'<button>Apply timetable</button><p role=alert id=error></p>'}
+el('edit').onsubmit=e=>{e.preventDefault();let rows=[...el('edit').querySelectorAll('input')].map(x=>x.value.trim().toUpperCase().split(/\s+/));if(rows.some(r=>r.length!=6||r.some(x=>!/^(-|[A-Z0-9]{1,5})$/.test(x))))return el('error').textContent='Use six codes of 1–5 letters or digits, or a dash.';for(let p=0;p<6;p++){let rooms=rows.map(r=>r[p]).filter(r=>r!='-');if(new Set(rooms).size!=rooms.length)return el('error').textContent='Duplicate class in P'+(p+1)}tt=rows;blocked.clear();el('error').textContent='Saved for this session.';render()}
+function csv(){let a=document.createElement('a');a.download='BellSwap.csv';a.href=URL.createObjectURL(new Blob([['Period,Class,Subject,Away,Cover',...plan.map(j=>[j.p+1,j.room,subjects[j.i],teachers[j.i],teachers[j.t]||'Unfilled'].join(','))].join('\r\n')],{type:'text/csv'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),500)}
+reset()
+</script></html>
